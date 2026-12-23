@@ -46,6 +46,15 @@ flowchart TD
     D -- "Yes" --> E["Proceed to validation"]
 ```
 
+Supply a needed script in the witness set, or through an input that the
+partial transaction names. For a script that only arrives with an input
+that coin selection picks, the automatic signature estimate is skipped.
+Its reference script bytes are still charged and a count in
+`timelockKeyWitnessCounts` still applies, but the transaction may pay too
+low a fee, or lack the script when another input is picked. Supply every
+reference input in the UTxO: a missing one can go unreported, although
+Plutus evaluation may report it.
+
 ## Module organization
 
 The library is organized into three layers:

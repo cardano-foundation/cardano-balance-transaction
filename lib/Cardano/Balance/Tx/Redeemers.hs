@@ -40,6 +40,7 @@ import Cardano.Balance.Tx.Tx
     , Tx
     , TxIn
     , UTxO
+    , countedScripts
     )
 import Cardano.Ledger.Api
     ( AsItem (..)
@@ -265,7 +266,7 @@ assignScriptRedeemers pparams timeTranslation utxo redeemers tx = do
         dats = Alonzo.txdats wits
         langs =
             [ Alonzo.plutusScriptLanguage plutus
-            | (_hash, script) <- Map.toList (Alonzo.txscripts wits)
+            | script <- Map.elems (countedScripts utxo ledgerTx)
             , (not . Ledger.isNativeScript @era) script
             , Just plutus <- [Alonzo.toPlutusScript script]
             ]

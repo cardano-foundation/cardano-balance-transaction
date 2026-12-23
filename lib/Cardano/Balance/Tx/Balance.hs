@@ -128,6 +128,7 @@ import Cardano.Balance.Tx.Tx
     , UTxO (..)
     , Value
     , computeMinimumCoinForTxOut
+    , countedScripts
     , evaluateTransactionBalance
     , feeOfBytes
     , getFeePerByte
@@ -179,6 +180,10 @@ import Cardano.Ledger.BaseTypes
 import Cardano.Ledger.Mary.Value
     ( MaryValue (MaryValue)
     , MultiAsset (MultiAsset)
+    )
+import Cardano.Ledger.State
+    ( EraUTxO (getScriptsProvided)
+    , ScriptsProvided (..)
     )
 import Control.Arrow
     ( left
@@ -943,6 +948,24 @@ balanceTxInner
                 utxoReference
                 . view bodyTxL
 
+        -- The needed scripts which only an input picked by coin selection
+        -- supplies. Whether such an input is picked is chance, so their
+        -- signatures are not estimated. A count from the caller still applies,
+        -- as the larger count wins.
+        arrivingWithSelection :: Tx era -> TimelockKeyWitnessCounts
+        arrivingWithSelection tx =
+            TimelockKeyWitnessCounts
+                $ Map.fromSet (const 0)
+                $ Map.keysSet (countedScripts utxoReference tx)
+                    `Set.difference` knownBeforeSelection
+          where
+            knownBeforeSelection =
+                Map.keysSet
+                    ( unScriptsProvided
+                        (getScriptsProvided utxoReference partialTx)
+                    )
+                    <> Map.keysSet (tx ^. witsTxL . scriptTxWitsL)
+
         balanceAfterSettingMinFee
             :: Tx era
             -> ExceptT (ErrBalanceTx era) m (Value, Coin, KeyWitnessCounts)
@@ -951,7 +974,7 @@ balanceTxInner
                     estimateKeyWitnessCounts
                         utxoReference
                         tx
-                        timelockKeyWitnessCounts
+                        (timelockKeyWitnessCounts <> arrivingWithSelection tx)
                 minfee =
                     Convert.fromLedgerCoin $
                         estimateSignedTxMinFee pp utxoReference tx witCount

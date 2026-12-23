@@ -52,6 +52,7 @@ import Cardano.Balance.Tx.Tx
     , Tx
     , TxIn
     , UTxO
+    , countedScripts
     , feeOfBytes
     , getFeePerByte
     , pattern RewardAccount
@@ -67,7 +68,6 @@ import Cardano.Ledger.Api
     , certsTxBodyL
     , collateralInputsTxBodyL
     , inputsTxBodyL
-    , scriptTxWitsL
     , sizeTxF
     , withdrawalsTxBodyL
     , witsTxL
@@ -269,11 +269,6 @@ estimateKeyWitnessCounts utxo tx timelockKeyWitCounts =
                 ( fmap estimateMaxWitnessRequiredPerNativeScript
                     . toTimelockScript
                 )
-                -- TODO [ADP-2675]
-                -- https://cardanofoundation.atlassian.net/browse/ADP-2675
-                -- Use `txscripts` restricted by `scriptsNeeded` instead. This would
-                -- 1. take referenced scripts into account
-                -- 2. ignore all non-needed scripts
                 scriptsAvailableInBody
 
         scriptsNeeded :: Set (ScriptHash)
@@ -283,7 +278,7 @@ estimateKeyWitnessCounts utxo tx timelockKeyWitCounts =
                 $ view bodyTxL tx
 
         scriptsAvailableInBody :: Map (ScriptHash) (Script era)
-        scriptsAvailableInBody = tx ^. witsTxL . scriptTxWitsL
+        scriptsAvailableInBody = countedScripts utxo tx
 
     estimateDelegSigningKeys
         :: Ledger.TxCert era

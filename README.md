@@ -143,6 +143,23 @@ Exposed modules:
 | `Cardano.Balance.Tx.TxWithUTxO.Gen` | Generators for `TxWithUTxO` |
 | `Cardano.Balance.Tx.UTxOAssumptions` | UTxO script assumptions for size estimation |
 
+### Scripts in reference inputs
+
+A script the transaction needs can be in its witness set, or in the
+reference script of an input it spends or refers to. `balanceTx` counts it
+in the script integrity hash and in the signature estimate.
+
+- Supply a needed script in the witness set, or through an input that
+  `PartialTx` names. If it can only arrive with an input that coin
+  selection picks, the transaction may lack the script or pay too low a
+  fee.
+- Supply every reference input in the UTxO, in `PartialTx`'s `extraUTxO`
+  or in the wallet's UTxO. A missing one can go unreported, although
+  Plutus evaluation may report it.
+- A native script is estimated with one signature for every key it names.
+  For any-of and m-of-n scripts that can be more than the signers need;
+  set the exact number in `timelockKeyWitnessCounts`.
+
 ## Documentation
 
 Full documentation is published at

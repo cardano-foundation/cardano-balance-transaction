@@ -48,6 +48,7 @@ module Cardano.Balance.Tx.Tx
     , TxBody
     , serializeTx
     , deserializeTx
+    , countedScripts
 
       -- * TxId
     , Ledger.TxId
@@ -181,6 +182,14 @@ import Cardano.Ledger.MemoBytes
 import Cardano.Ledger.Plutus.Data
     ( BinaryData
     , Datum (..)
+    )
+import Cardano.Ledger.State
+    ( EraUTxO
+        ( getScriptsHashesNeeded
+        , getScriptsNeeded
+        , getScriptsProvided
+        )
+    , ScriptsProvided (..)
     )
 import Cardano.Ledger.Val
     ( coin
@@ -550,6 +559,28 @@ deserializeTx bs = case recentEra @era of
                 "Tx"
                 Binary.decCBOR
             . BSL.fromStrict
+
+{- | The scripts counted in a transaction's script integrity hash and in
+its key witness estimate. Those of the witness set always count. Every
+other script the transaction needs counts too, when the ledger finds it
+in the reference script of a spent or reference input of the given UTxO.
+A script found twice counts once.
+-}
+countedScripts
+    :: forall era
+     . (IsRecentEra era)
+    => Shelley.UTxO era
+    -> Tx era
+    -> Map.Map ScriptHash (Script era)
+countedScripts utxo tx =
+    witnesses
+        <> Map.restrictKeys
+            (unScriptsProvided (getScriptsProvided utxo tx))
+            ( getScriptsHashesNeeded
+                (getScriptsNeeded utxo (tx ^. Core.bodyTxL))
+            )
+  where
+    witnesses = tx ^. (Core.witsTxL . Alonzo.scriptTxWitsL)
 
 --------------------------------------------------------------------------------
 -- PParams
