@@ -112,6 +112,9 @@ import Data.IntCast
 import Data.Maybe
     ( fromMaybe
     )
+import GHC.IsList
+    ( fromList
+    )
 import Numeric.Natural
     ( Natural
     )
@@ -131,6 +134,7 @@ import qualified Cardano.Ledger.Hashes as Hashes
 import qualified Cardano.Ledger.Keys as Ledger
 import qualified Cardano.Ledger.Mary.Value as Ledger
 import qualified Cardano.Ledger.TxIn as Ledger
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Short as SBS
 import qualified Data.Foldable as F
 import qualified Data.Map.Strict as Map
@@ -154,7 +158,11 @@ fromLedgerCoin (Ledger.Coin n) = case intCastMaybe n of
 -- TokenBundle / Value
 --------------------------------------------------------------------------------
 
--- | Convert a 'TokenBundle' to a ledger 'MaryValue'.
+{- | Convert a 'TokenBundle' to a ledger 'MaryValue'.
+
+Precondition: every asset name is at most 32 bytes, which
+'toLedgerAssetName' tells; this function stops on a longer one.
+-}
 toLedgerTokenBundle :: W.TokenBundle -> MaryValue
 toLedgerTokenBundle (TokenBundle c tm) =
     MaryValue (toLedgerCoin c) multiAsset
@@ -171,7 +179,7 @@ toLedgerTokenBundle (TokenBundle c tm) =
         -> (Ledger.PolicyID, Map.Map Ledger.AssetName Integer)
     toEntry (AssetId pId aName, TokenQuantity qty) =
         ( toLedgerPolicyId pId
-        , Map.singleton (toLedgerAssetName aName) (intCast qty)
+        , Map.singleton (requireLedgerAssetName aName) (intCast qty)
         )
 
 -- | Convert a ledger 'MaryValue' to a 'TokenBundle'.
@@ -254,7 +262,10 @@ fromLedgerAddress = W.Address . Ledger.serialiseAddr
 -- TxOut (era-specific)
 --------------------------------------------------------------------------------
 
--- | Convert to a Conway-era ledger 'TxOut'.
+{- | Convert to a Conway-era ledger 'TxOut'.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 toConwayTxOut :: W.TxOut -> BabbageTxOut ConwayEra
 toConwayTxOut (W.TxOut addr bundle) =
     BabbageTxOut
@@ -263,7 +274,10 @@ toConwayTxOut (W.TxOut addr bundle) =
         NoDatum
         SNothing
 
--- | Convert to a Dijkstra-era ledger 'TxOut'.
+{- | Convert to a Dijkstra-era ledger 'TxOut'.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 toDijkstraTxOut :: W.TxOut -> BabbageTxOut DijkstraEra
 toDijkstraTxOut (W.TxOut addr bundle) =
     BabbageTxOut
@@ -290,14 +304,20 @@ fromDijkstraTxOut (BabbageTxOut addr val _ _) =
 -- UTxO (era-specific)
 --------------------------------------------------------------------------------
 
--- | Convert to a Conway-era ledger 'UTxO'.
+{- | Convert to a Conway-era ledger 'UTxO'.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 toLedgerUTxOConway :: W.UTxO -> UTxO ConwayEra
 toLedgerUTxOConway (W.UTxO m) =
     UTxO
         $ Map.mapKeys toLedgerTxIn
         $ Map.map toConwayTxOut m
 
--- | Convert to a Dijkstra-era ledger 'UTxO'.
+{- | Convert to a Dijkstra-era ledger 'UTxO'.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 toLedgerUTxODijkstra :: W.UTxO -> UTxO DijkstraEra
 toLedgerUTxODijkstra (W.UTxO m) =
     UTxO
@@ -329,10 +349,32 @@ toLedgerPolicyId (UnsafeTokenPolicyId (CS.Hash h)) =
         Just hsh -> hsh
         Nothing -> error "toLedgerPolicyId: invalid hash"
 
--- | Convert to a ledger 'AssetName'.
-toLedgerAssetName :: AssetName -> Ledger.AssetName
+{- | Convert to a ledger 'AssetName', keeping every byte.
+
+'Nothing' for a name longer than 32 bytes, which the ledger cannot
+hold.
+-}
+toLedgerAssetName :: AssetName -> Maybe Ledger.AssetName
 toLedgerAssetName (UnsafeAssetName n) =
-    Ledger.AssetName $ SBS.toShort n
+    Ledger.mkAssetName $ fromList $ BS.unpack n
+
+{- | 'toLedgerAssetName' for the converters whose result has no room for
+a refusal.
+
+Precondition: the name is at most 32 bytes, as every name read from a
+ledger value is.
+-}
+requireLedgerAssetName :: AssetName -> Ledger.AssetName
+requireLedgerAssetName name@(UnsafeAssetName n) =
+    case toLedgerAssetName name of
+        Just ledgerName -> ledgerName
+        Nothing ->
+            error $
+                unwords
+                    [ "requireLedgerAssetName: asset name of"
+                    , show (BS.length n)
+                    , "bytes, the ledger holds at most 32"
+                    ]
 
 -- | Convert from a ledger 'PolicyID'.
 fromLedgerPolicyId :: Ledger.PolicyID -> TokenPolicyId
@@ -341,8 +383,8 @@ fromLedgerPolicyId (Ledger.PolicyID (ScriptHash hash)) =
 
 -- | Convert from a ledger 'AssetName'.
 fromLedgerAssetName :: Ledger.AssetName -> AssetName
-fromLedgerAssetName (Ledger.AssetName bytes) =
-    UnsafeAssetName $ SBS.fromShort bytes
+fromLedgerAssetName =
+    UnsafeAssetName . Ledger.assetNameToByteString
 
 --------------------------------------------------------------------------------
 -- Scripts

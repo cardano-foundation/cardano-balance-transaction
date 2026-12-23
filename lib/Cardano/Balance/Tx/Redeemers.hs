@@ -264,9 +264,10 @@ assignScriptRedeemers pparams timeTranslation utxo redeemers tx = do
         wits = view witsTxL ledgerTx
         rdmrs = Alonzo.txrdmrs wits
         dats = Alonzo.txdats wits
+        scripts = Map.elems (countedScripts utxo ledgerTx)
         langs =
             [ Alonzo.plutusScriptLanguage plutus
-            | script <- Map.elems (countedScripts utxo ledgerTx)
+            | script <- scripts
             , (not . Ledger.isNativeScript @era) script
             , Just plutus <- [Alonzo.toPlutusScript script]
             ]

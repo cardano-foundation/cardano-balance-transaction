@@ -46,15 +46,6 @@ flowchart TD
     D -- "Yes" --> E["Proceed to validation"]
 ```
 
-Supply a needed script in the witness set, or through an input that the
-partial transaction names. For a script that only arrives with an input
-that coin selection picks, the automatic signature estimate is skipped.
-Its reference script bytes are still charged and a count in
-`timelockKeyWitnessCounts` still applies, but the transaction may pay too
-low a fee, or lack the script when another input is picked. Supply every
-reference input in the UTxO: a missing one can go unreported, although
-Plutus evaluation may report it.
-
 ## Module organization
 
 The library is organized into three layers:
@@ -128,3 +119,42 @@ and pattern-matched where needed, keeping the core balancing algorithm
 era-polymorphic. (Babbage and earlier are modelled as non-recent eras;
 serialization round-trip tests still cover Babbage golden fixtures for
 backwards compatibility.)
+
+## Transaction format and sub-transactions
+
+`serializeTx` and `deserializeTx` use the format a node accepts from a
+wallet. In Dijkstra the ledger's own transaction encoding is the format a
+block holds, which is not the one to submit.
+
+A Dijkstra transaction can carry sub-transactions. `balanceTx` refuses
+such a transaction before any other check, naming the sub-transactions,
+because it does not balance them. `updateTx` keeps their IDs, their order
+and their body, witness and auxiliary data bytes. The array around those
+parts is written in the canonical form, so a sub-transaction encoded
+otherwise by its producer changes in that array only.
+
+## Scripts counted
+
+A transaction takes a script from its witness set, from the reference
+script of a spent or reference input and, since Dijkstra, from one of the
+outputs it creates. The script integrity hash takes its Plutus languages
+from the scripts of the witness set and from every other script the ledger
+finds for a need of the final transaction; `countedScripts` gives them. A
+script found twice counts once.
+
+The key witness estimate counts the native signatures of the scripts known
+before coin selection: those of the witness set, of a reference input, of a
+spent input the partial transaction names and, in Dijkstra, of an output it
+contains. It assumes one signature for every key named, unless
+`timelockKeyWitnessCounts` gives the count.
+
+Supply a needed script in one of those places. For a script that only
+arrives with an input that coin selection picks, the automatic signature
+estimate is skipped. Its reference script bytes are still charged and a
+count in `timelockKeyWitnessCounts` still applies, but the transaction may
+pay too low a fee, or lack the script when another input is picked. Supply
+every reference input in `extraUTxO` or the wallet UTxO: a missing one can
+go unreported, although Plutus evaluation may report it.
+
+These results are checked against the ledger's hash and minimum fee
+functions; nothing here submits to a node.

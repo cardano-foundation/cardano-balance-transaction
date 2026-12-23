@@ -49,6 +49,7 @@ module Cardano.Balance.Tx.Tx
     , serializeTx
     , deserializeTx
     , countedScripts
+    , subTransactionIds
 
       -- * TxId
     , Ledger.TxId
@@ -179,6 +180,10 @@ import Cardano.Ledger.Mary.Value
 import Cardano.Ledger.MemoBytes
     ( getMemoRawType
     )
+import Cardano.Ledger.MempoolTx.Internal
+    ( MempoolTx (UnsafeMkMempoolTx)
+    , unwrapMempoolTx
+    )
 import Cardano.Ledger.Plutus.Data
     ( BinaryData
     , Datum (..)
@@ -222,6 +227,9 @@ import Data.IntCast
     ( intCast
     , intCastMaybe
     )
+import Data.Set
+    ( Set
+    )
 import GHC.Stack
     ( HasCallStack
     )
@@ -244,13 +252,16 @@ import qualified Cardano.Ledger.Binary as Binary
 import qualified Cardano.Ledger.Core as Core
 import qualified Cardano.Ledger.Credential as Core
 import qualified Cardano.Ledger.Dijkstra.Scripts as DijkstraScripts
+import qualified Cardano.Ledger.Dijkstra.TxBody as Dijkstra
 import qualified Cardano.Ledger.Keys as Keys
 import qualified Cardano.Ledger.Mary.Value as Value
 import qualified Cardano.Ledger.Plutus.Data as Alonzo
 import qualified Cardano.Ledger.Shelley.UTxO as Shelley
 import qualified Cardano.Ledger.TxIn as Ledger
 import qualified Data.ByteString.Lazy as BSL
+import qualified Data.Foldable as F
 import qualified Data.Map as Map
+import qualified Data.Set as Set
 
 --------------------------------------------------------------------------------
 -- Key witness counts
@@ -535,36 +546,57 @@ serializeTx
      . (IsRecentEra era)
     => Tx era
     -> ByteString
-serializeTx =
-    Binary.serialize' (eraProtVerLow @era)
+serializeTx tx = case recentEra @era of
+    RecentEraConway -> serialize (UnsafeMkMempoolTx tx)
+    RecentEraDijkstra -> serialize (UnsafeMkMempoolTx tx)
+  where
+    serialize :: (Binary.EncCBOR a) => a -> ByteString
+    serialize = Binary.serialize' (eraProtVerLow @era)
 
+{- | Read a transaction in the form 'serializeTx' writes. The ledger's
+decoder also accepts some older forms. Calls 'error' on bytes it
+refuses.
+-}
 deserializeTx
     :: forall era
      . (IsRecentEra era)
     => ByteString
     -> Tx era
 deserializeTx bs = case recentEra @era of
-    RecentEraConway -> decode bs
-    RecentEraDijkstra -> decode bs
+    RecentEraConway -> unwrapMempoolTx (decode bs)
+    RecentEraDijkstra -> unwrapMempoolTx (decode bs)
   where
-    decode
-        :: forall e
-         . (Core.EraTx e)
-        => ByteString
-        -> Tx e
+    decode :: (Binary.DecCBOR (Binary.Annotator a)) => ByteString -> a
     decode =
         either (error . show) id
             . Binary.decodeFullAnnotator
-                (eraProtVerLow @e)
+                (eraProtVerLow @era)
                 "Tx"
                 Binary.decCBOR
             . BSL.fromStrict
 
+{- | The IDs of the sub-transactions a transaction carries. Conway
+transactions carry none.
+-}
+subTransactionIds
+    :: forall era
+     . (IsRecentEra era)
+    => Tx era
+    -> Set Ledger.TxId
+subTransactionIds tx = case recentEra @era of
+    RecentEraConway -> Set.empty
+    RecentEraDijkstra ->
+        Set.fromList
+            . map Core.txIdTx
+            . F.toList
+            $ tx ^. (Core.bodyTxL . Dijkstra.subTransactionsTxBodyL)
+
 {- | The scripts counted in a transaction's script integrity hash and in
 its key witness estimate. Those of the witness set always count. Every
 other script the transaction needs counts too, when the ledger finds it
-in the reference script of a spent or reference input of the given UTxO.
-A script found twice counts once.
+in the reference script of a spent or reference input of the given UTxO
+or, in Dijkstra since CIP-172, of one of its own new outputs. A script
+found twice counts once.
 -}
 countedScripts
     :: forall era

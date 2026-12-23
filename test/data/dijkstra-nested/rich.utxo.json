@@ -1,0 +1,27 @@
+{
+    "b6d26505e977e19fc7060e448ac28e979c727e3f21b9045a1545d7acf6b1b880#0": {
+        "address": "addr_test1vrstqk8lthqedmfswtusd02glcn9y7v29j9mrk4j9fp4m2sv87dp5",
+        "datum": null,
+        "datumhash": null,
+        "inlineDatum": null,
+        "inlineDatumRaw": null,
+        "referenceScript": null,
+        "value": {
+            "ef2c9d2dac7aa2d46c4fd57807a394dd7bf7f9dea8004f80d330d0a4": {
+                "6368696c64": 7
+            },
+            "lovelace": 3000000
+        }
+    },
+    "b6d26505e977e19fc7060e448ac28e979c727e3f21b9045a1545d7acf6b1b880#1": {
+        "address": "addr_test1vrstqk8lthqedmfswtusd02glcn9y7v29j9mrk4j9fp4m2sv87dp5",
+        "datum": null,
+        "datumhash": null,
+        "inlineDatum": null,
+        "inlineDatumRaw": null,
+        "referenceScript": null,
+        "value": {
+            "lovelace": 2000000
+        }
+    }
+}

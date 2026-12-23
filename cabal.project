@@ -14,11 +14,11 @@ repository cardano-haskell-packages
     c00aae8461a256275598500ea0e187588c35a5d5d7454fb57eac18d9edb86a56
     d4a35cd3121aa00d18544bb0ac01c3e1691d618f462c46129271bccf39f7e8ee
 
-index-state: 2026-09-29T11:48:37Z
+index-state: 2026-12-17T08:38:45Z
 
 index-state:
-  , hackage.haskell.org 2026-09-29T11:48:37Z
-  , cardano-haskell-packages 2026-12-08T17:20:28Z
+  , hackage.haskell.org 2026-12-17T08:38:45Z
+  , cardano-haskell-packages 2026-12-20T09:17:54Z
 
 packages:
   .
@@ -56,29 +56,29 @@ constraints:
     base >= 4.18.2.0 && < 5
   , cardano-addresses ==4.0.8
   , cardano-binary ==1.9.1.0
-  , cardano-crypto-class ==2.6.0.1
+  , cardano-crypto-class ==2.7.0.0
   , cardano-crypto-wrapper ==1.8.0.0
-  , cardano-ledger-allegra ==1.10.2.0
-  , cardano-ledger-alonzo ==1.18.0.0
+  , cardano-ledger-allegra ==1.11.0.0
+  , cardano-ledger-alonzo ==1.19.0.0
   , cardano-ledger-alonzo-test ==1.4.0.1
-  , cardano-ledger-api ==1.15.0.0
-  , cardano-ledger-babbage ==1.15.0.1
-  , cardano-ledger-binary ==1.10.1.0
-  , cardano-ledger-byron ==1.3.0.0
-  , cardano-ledger-conway ==1.24.0.2
-  , cardano-ledger-core ==1.23.0.0
-  , cardano-ledger-dijkstra ==0.5.0.0
-  , cardano-ledger-mary ==1.11.1.1
-  , cardano-ledger-shelley ==1.20.0.1
+  , cardano-ledger-api ==1.16.0.0
+  , cardano-ledger-babbage ==1.16.0.0
+  , cardano-ledger-binary ==1.10.2.0
+  , cardano-ledger-byron ==1.3.0.1
+  , cardano-ledger-conway ==1.25.0.0
+  , cardano-ledger-core ==1.24.0.0
+  , cardano-ledger-dijkstra ==0.6.0.0
+  , cardano-ledger-mary ==1.12.0.0
+  , cardano-ledger-shelley ==1.21.0.0
   , cardano-ledger-shelley-ma-test ==1.4.0.2
-  , cardano-protocol-tpraos ==1.6.0.1
+  , cardano-protocol-tpraos ==1.6.0.2
   , cardano-slotting ==0.2.2.0
   , cardano-strict-containers ==0.1.6.0
   , openapi3 >= 3.2.0
-  , ouroboros-consensus ==5.5.0.0
-  , plutus-core ==1.71.0.0
-  , plutus-ledger-api ==1.71.0.0
-  , plutus-tx ==1.71.0.0
+  , ouroboros-consensus ==6.0.0.0
+  , plutus-core ==1.73.0.0
+  , plutus-ledger-api ==1.73.0.0
+  , plutus-tx ==1.73.0.0
 
 package cardano-coin-selection
   tests: False

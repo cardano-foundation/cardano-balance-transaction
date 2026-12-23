@@ -12,9 +12,9 @@
 Module      : Cardano.Balance.Tx.ScriptSourcesSpec
 Description : Scripts counted wherever the transaction takes them from
 
-A transaction can take a script from its witness set, or from the
-reference script of an input it spends or refers to. In both recent eras
-a needed script counts in the script integrity hash, whichever of these
+A transaction can take a script from its witness set, from the reference
+script of an input it spends or refers to and, since Dijkstra, from one
+of its own new outputs. In both recent eras a needed script counts in the script integrity hash, whichever of these
 carries it. It counts in the key witness estimate when it is known
 before coin selection. Expected hashes and minimum fees are computed by
 the ledger's own functions.
@@ -41,6 +41,9 @@ import Cardano.Balance.Tx.Eras
     )
 import Cardano.Balance.Tx.Gen
     ( mockPParams
+    )
+import Cardano.Balance.Tx.Redeemers
+    ( ErrAssignRedeemers (..)
     )
 import Cardano.Balance.Tx.Sign
     ( TimelockKeyWitnessCounts (..)
@@ -82,7 +85,8 @@ import Cardano.Ledger.Alonzo.UTxO
     ( AlonzoEraUTxO (..)
     )
 import Cardano.Ledger.Api
-    ( Withdrawals (..)
+    ( TransactionScriptFailure (..)
+    , Withdrawals (..)
     , addrTxWitsL
     , bodyTxL
     , coinTxOutL
@@ -140,9 +144,9 @@ import Cardano.Ledger.Keys
     , signedDSIGN
     )
 import Cardano.Ledger.Mary.Value
-    ( AssetName (..)
-    , MultiAsset (..)
+    ( MultiAsset (..)
     , PolicyID (..)
+    , mkAssetName
     )
 import Cardano.Ledger.Plutus.ExUnits
     ( ExUnits (..)
@@ -191,6 +195,9 @@ import Data.Time.Clock.POSIX
 import Data.Word
     ( Word8
     )
+import GHC.IsList
+    ( fromList
+    )
 import Prelude
 import Test.Cardano.Ledger.Alonzo.Arbitrary
     ( alwaysSucceeds
@@ -222,9 +229,11 @@ spec :: Spec
 spec = describe "script taken from any source" $ do
     describe "Conway" $ do
         sourcesSpec @Conway
+        conwayOutputSpec
         unchangedSpec @Conway beforeConway tightBeforeConway
     describe "Dijkstra" $ do
         sourcesSpec @Dijkstra
+        newOutputSpec
         unchangedSpec @Dijkstra beforeDijkstra tightBeforeDijkstra
 
 {- | The ledger classes needed to build the transactions and to ask the
@@ -243,6 +252,7 @@ data Source
     = Witness
     | SpentInput
     | ReferenceInput
+    | NewOutput
     deriving (Eq, Show)
 
 -- | A script and every place the transaction carries it in.
@@ -594,7 +604,9 @@ knownSpec = describe "script known before selection, adding inputs" $ do
                                 , wallet =
                                     [WalletOutput 1 100_000_000 carried]
                                 }
-                    tx ^. bodyTxL . inputsTxBodyL
+                    tx
+                        ^. bodyTxL
+                            . inputsTxBodyL
                         `shouldSatisfy` Set.member (input 1)
                     feeOf tx
                         `shouldSatisfy` ( >=
@@ -642,6 +654,139 @@ keySignature i =
     case hashKey (verificationKey i) of
         KeyHash h ->
             CA.RequireSignatureOf (CA.KeyHash CA.Payment (hashToBytes h))
+
+-- | Dijkstra also finds a script in one of the transaction's new outputs.
+newOutputSpec :: Spec
+newOutputSpec = describe "script of a new output" $ do
+    describe "Plutus, adds to the integrity hash" $ do
+        forM_ [Witness, NewOutput] $ \source ->
+            it ("the language of a script from " <> show source) $
+                checkIntegrityHash @Dijkstra
+                    [PlutusV2]
+                    (request plutusPParams){minted = [Carried v2 [source]]}
+
+        forM_ [Witness, SpentInput, ReferenceInput] $ \source ->
+            it ("both languages, for a new output and " <> show source) $
+                checkIntegrityHash @Dijkstra
+                    [PlutusV1, PlutusV2]
+                    (request plutusPParams)
+                        { minted =
+                            [ Carried v2 [NewOutput]
+                            , Carried v1 [source]
+                            ]
+                        }
+
+        it "a language once, for a script found twice" $
+            checkIntegrityHash @Dijkstra
+                [PlutusV2]
+                (request plutusPParams)
+                    { minted =
+                        [Carried v2 [NewOutput, ReferenceInput]]
+                    }
+
+        it "nothing for a script not needed, from NewOutput" $
+            checkIntegrityHash @Dijkstra
+                [PlutusV2]
+                (request plutusPParams)
+                    { minted = [Carried v2 [Witness]]
+                    , unused = [Carried v1 [NewOutput]]
+                    }
+
+    describe "native, pays for the signatures" $ do
+        forM_ [Witness, NewOutput] $ \source ->
+            it ("of a script from " <> show source) $
+                paysAtLeast @Dijkstra
+                    [1, 2, 3, paymentKey]
+                    (request mockPParams)
+                        { minted = [Carried allOfThree [source]]
+                        }
+
+        forM_ [Witness, SpentInput, ReferenceInput] $ \source ->
+            it ("of both scripts, for a new output and " <> show source) $
+                paysAtLeast @Dijkstra
+                    [1, 2, 3, 5, 6, paymentKey]
+                    (request mockPParams)
+                        { minted =
+                            [ Carried allOfThree [NewOutput]
+                            , Carried allOfTwo [source]
+                            ]
+                        }
+
+        it "of a script from a reference input beside a new output's" $ do
+            (tx, utxo) <-
+                balanced @Dijkstra
+                    (request plutusPParams)
+                        { minted =
+                            [ Carried v2 [NewOutput]
+                            , Carried allOfThree [ReferenceInput]
+                            ]
+                        }
+            feeOf tx
+                `shouldSatisfy` ( >=
+                                    minimumFee
+                                        plutusPParams
+                                        utxo
+                                        [1, 2, 3, paymentKey]
+                                        tx
+                                )
+            matchesLedgerHash [PlutusV2] tx utxo
+
+        forM_ [[Witness, NewOutput], [SpentInput, NewOutput]] $ \sources ->
+            it ("once, a script from " <> show sources) $
+                paysExactly @Dijkstra
+                    [1, 2, 3, paymentKey]
+                    (request mockPParams)
+                        { minted = [Carried allOfThree sources]
+                        }
+
+        it "no signature of an unneeded script from NewOutput" $
+            paysExactly @Dijkstra
+                [paymentKey]
+                (request mockPParams)
+                    { unused = [Carried allOfThree [NewOutput]]
+                    }
+
+        it "as many signatures as the caller says, from NewOutput" $
+            paysExactly @Dijkstra
+                [1, paymentKey]
+                (request mockPParams)
+                    { callerCounts = countFor @Dijkstra anyOfThree 1
+                    , minted = [Carried anyOfThree [NewOutput]]
+                    }
+  where
+    v1 = alwaysSucceeds @'PlutusV1 @Dijkstra 2
+    v2 = alwaysSucceeds @'PlutusV2 @Dijkstra 2
+
+-- | Conway does not look for a script in a new output.
+conwayOutputSpec :: Spec
+conwayOutputSpec = describe "script of a new output, not found" $ do
+    it "does not find a Plutus script there" $
+        case balancing $
+            attempt @Conway
+                (request plutusPParams)
+                    { minted =
+                        [ Carried
+                            (alwaysSucceeds @'PlutusV2 2)
+                            [NewOutput]
+                        ]
+                    } of
+            Left
+                ( ErrBalanceTxAssignRedeemers
+                        ( ErrAssignRedeemersScriptFailure
+                                _
+                                MissingScript{}
+                            )
+                    ) -> pure ()
+            other -> expectationFailure $ take 200 $ show other
+
+    it "does not count the signers of a script there" $ do
+        (tx, _) <-
+            balanced @Conway
+                (request mockPParams)
+                    { minted = [Carried allOfThree [NewOutput]]
+                    }
+        -- The figure of the release before the fix of issue 54.
+        feeOf tx `shouldBe` Coin 173_553
 
 -- | Native scripts, and what the previous revision chose with each.
 shapes
@@ -829,8 +974,9 @@ attempt r =
     mint =
         MultiAsset $
             Map.fromList
-                [ (PolicyID (hashScript s), Map.singleton (AssetName "T") 1)
+                [ (PolicyID (hashScript s), Map.singleton name 1)
                 | Carried s _ <- minted r
+                , Just name <- [mkAssetName (fromList [0x54])]
                 ]
     accounts =
         [ (RewardAccount Testnet (ScriptHashObj (hashScript s)), s)
@@ -838,12 +984,19 @@ attempt r =
         ]
     body =
         mkBasicTxBody
-            & inputsTxBodyL .~ idsFrom SpentInput
-            & referenceInputsTxBodyL .~ idsFrom ReferenceInput
+            & inputsTxBodyL
+                .~ idsFrom SpentInput
+            & referenceInputsTxBodyL
+                .~ idsFrom ReferenceInput
             & outputsTxBodyL
                 .~ StrictSeq.fromList
-                    [output address l Nothing | l <- payments r]
-            & mintTxBodyL .~ mint
+                    ( [output address l Nothing | l <- payments r]
+                        <> [ output address 3_000_000 (Just s)
+                           | (s, NewOutput) <- places
+                           ]
+                    )
+            & mintTxBodyL
+                .~ mint
             & withdrawalsTxBodyL
                 .~ Withdrawals
                     (Map.fromList [(a, Coin 1_000_000) | (a, _) <- accounts])
@@ -895,7 +1048,9 @@ attempt r =
     -- One input of the wallet's user for each script an input carries,
     -- numbered apart from the wallet outputs.
     referenced =
-        zip [20 ..] [(s, p) | (s, p) <- places, p /= Witness]
+        zip
+            [20 ..]
+            [(s, p) | (s, p) <- places, p `elem` inputSources]
     inputs =
         Map.fromList
             [ (input i, output address 10_000_000 (Just s))
@@ -977,8 +1132,10 @@ expectedHash pparams languages tx =
 plutusPParams :: forall era. (IsRecentEra era) => PParams era
 plutusPParams =
     mockPParams
-        & ppProtocolVersionL .~ ProtVer (eraProtVerLow @era) 0
-        & ppMaxTxExUnitsL .~ ExUnits 100_000_000 100_000_000_000
+        & ppProtocolVersionL
+            .~ ProtVer (eraProtVerLow @era) 0
+        & ppMaxTxExUnitsL
+            .~ ExUnits 100_000_000 100_000_000_000
 
 allOfThree :: forall era. (IsRecentEra era) => Script era
 allOfThree = fromNativeScript (mkRequireAllOf (signatures [1, 2, 3]))

@@ -164,7 +164,7 @@ mockPParams = case recentEra @era of
             dijkstraUpgrade
             (unsafeCoerce conwayPParams :: PParams Conway)
       where
-        dijkstraUpgrade :: UpgradeDijkstraPParams Identity Dijkstra
+        dijkstraUpgrade :: UpgradeDijkstraPParams Identity
         dijkstraUpgrade =
             UpgradeDijkstraPParams
                 { udppMaxRefScriptSizePerBlock = 1_048_576
@@ -190,7 +190,7 @@ mockPParams = case recentEra @era of
                 , udppPerasTargetCommitteeSize = 800
                 , udppPerasBootstrapRound = SJust 0
                 , udppPerasQuorumThresholdSafetyMargin = unsafeBoundRational 0.05
-                , udppRefInputsCostPerMultiAssetPolicy = Coin 0
+                , udppRefInputsCostPerMultiAssetByte = CoinPerByte (CompactCoin 0)
                 , udppRefInputsCostPerDatumByte = CoinPerByte (CompactCoin 0)
                 }
 

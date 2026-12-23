@@ -44,7 +44,9 @@ import Cardano.Chain.Common
     )
 import qualified Cardano.Chain.Common as Chain
 import Cardano.Ledger.Address
-    ( Addr (..)
+    ( AccountAddress (..)
+    , AccountId (..)
+    , Addr (..)
     )
 import Cardano.Ledger.Alonzo.Plutus.TxInfo
     ( AlonzoContextError
@@ -99,6 +101,13 @@ import Cardano.Ledger.Core
 import Cardano.Ledger.Credential
     ( StakeCredential
     , StakeReference (..)
+    )
+import Cardano.Ledger.Dijkstra.Scripts
+    ( AccountBalanceInterval (..)
+    , AccountBalanceIntervals (..)
+    )
+import Cardano.Ledger.Dijkstra.TxBody
+    ( DijkstraEraTxBody (..)
     )
 import qualified Cardano.Ledger.Dijkstra.TxCert as Dijkstra
 import qualified Cardano.Ledger.Dijkstra.TxInfo as DijkstraTxInfo
@@ -865,6 +874,55 @@ spec_balanceTx era = describe "balanceTx" $ do
                         expectationFailure $
                             "Expected (Right tx); got " <> show other
 
+    describe "when a Plutus script cannot see balance intervals" $
+        case era of
+            RecentEraConway -> pure ()
+            RecentEraDijkstra -> do
+                let account =
+                        AccountAddress Testnet
+                            $ AccountId
+                            $ KeyHashObj
+                            $ KeyHash
+                                "00000000000000000000000000000000000000000000000000000000"
+                    intervals =
+                        AccountBalanceIntervals $
+                            Map.singleton
+                                account
+                                (AccountBalanceExact (Coin 5))
+                    balanceWith field =
+                        balance
+                            (pingPong_2 & #tx . bodyTxL . field .~ intervals)
+
+                it "refuses balance intervals, naming them" $
+                    case balanceWith accountBalanceIntervalsTxBodyL of
+                        Left
+                            ( ErrBalanceTxAssignRedeemers
+                                    ( ErrAssignRedeemersScriptFailure
+                                            _
+                                            ( ContextError
+                                                    ( DijkstraTxInfo.AccountBalanceIntervalsNotSupported
+                                                            named
+                                                        )
+                                                )
+                                        )
+                                ) -> named `shouldBe` intervals
+                        other -> expectationFailure $ show other
+
+                it "refuses starting balance intervals, naming them" $
+                    case balanceWith startingAccountBalanceIntervalsTxBodyL of
+                        Left
+                            ( ErrBalanceTxAssignRedeemers
+                                    ( ErrAssignRedeemersScriptFailure
+                                            _
+                                            ( ContextError
+                                                    ( DijkstraTxInfo.StartingAccountBalanceIntervalsNotSupported
+                                                            named
+                                                        )
+                                                )
+                                        )
+                                ) -> named `shouldBe` intervals
+                        other -> expectationFailure $ show other
+
     describe "when a redeemer is missing" $ do
         it "balancing succeeds (currently)" $ do
             -- Plutus script inputs must have a corresponding redeemer. If one
@@ -1626,6 +1684,9 @@ prop_balanceTxValid
                     succeedWithLabel "DirectDepositsNotSupported"
                 DijkstraTxInfo.AccountBalanceIntervalsNotSupported _ ->
                     succeedWithLabel "AccountBalanceIntervalsNotSupported"
+                DijkstraTxInfo.StartingAccountBalanceIntervalsNotSupported _ ->
+                    succeedWithLabel
+                        "StartingAccountBalanceIntervalsNotSupported"
                 DijkstraTxInfo.GuardScriptHashesNotSupported _ ->
                     succeedWithLabel "GuardScriptHashesNotSupported"
                 DijkstraTxInfo.RequiredTopLevelGuardsNotSupported _ ->

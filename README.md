@@ -143,22 +143,44 @@ Exposed modules:
 | `Cardano.Balance.Tx.TxWithUTxO.Gen` | Generators for `TxWithUTxO` |
 | `Cardano.Balance.Tx.UTxOAssumptions` | UTxO script assumptions for size estimation |
 
-### Scripts in reference inputs
+### Scripts the transaction needs
 
-A script the transaction needs can be in its witness set, or in the
-reference script of an input it spends or refers to. `balanceTx` counts it
-in the script integrity hash and in the signature estimate.
+A script the transaction needs can be in its witness set, in the reference
+script of an input it spends or refers to or, in Dijkstra, in that of an
+output it creates. `balanceTx` counts it in the script integrity hash if it
+is Plutus and in the signature estimate if it is native.
 
-- Supply a needed script in the witness set, or through an input that
-  `PartialTx` names. If it can only arrive with an input that coin
-  selection picks, the transaction may lack the script or pay too low a
-  fee.
+- Supply a needed script in the witness set, through an input that
+  `PartialTx` names or, in Dijkstra, in an output it contains. If it can
+  only arrive with an input that coin selection picks, the transaction may
+  lack the script or pay too low a fee.
 - Supply every reference input in the UTxO, in `PartialTx`'s `extraUTxO`
   or in the wallet's UTxO. A missing one can go unreported, although
   Plutus evaluation may report it.
 - A native script is estimated with one signature for every key it names.
   For any-of and m-of-n scripts that can be more than the signers need;
   set the exact number in `timelockKeyWitnessCounts`.
+
+## Transaction format and limits
+
+- **Bytes to submit.** `serializeTx` returns the format a node accepts
+  from a wallet, and `deserializeTx` reads it. In Conway that is
+  `[body, witnesses, validity, auxiliary data]`; in Dijkstra it is
+  `[body, witnesses, auxiliary data]`, not the block format.
+- **Sub-transactions.** `balanceTx` does not balance a Dijkstra
+  transaction that carries sub-transactions: it returns
+  `ErrBalanceTxSubTransactionsNotSupported` with their IDs.
+  `serializeTx`, `deserializeTx` and `updateTx` keep them. `updateTx`
+  keeps their IDs, their order and their body, witness and auxiliary data
+  bytes; the array around those parts is written in the canonical form.
+- **Asset names.** The ledger holds at most 32 bytes.
+  `toLedgerAssetName` returns `Nothing` for a longer name, and `updateTx`
+  refuses an output that has one. The converters that return plain values,
+  such as `toLedgerTokenBundle` and `toConwayTxOut`, require names within
+  the limit.
+
+These statements, and those on scripts, are checked against the ledger's
+own functions. Nothing in this repository submits a transaction to a node.
 
 ## Documentation
 

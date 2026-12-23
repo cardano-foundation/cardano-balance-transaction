@@ -101,6 +101,8 @@ balanceTx
   `ErrBalanceTxAssetsInsufficientError`,
   `ErrBalanceTxUnableToCreateChangeError`,
   `ErrBalanceTxInsufficientCollateralError`).
+- `balanceTx` refuses a transaction that carries sub-transactions
+  (`ErrBalanceTxSubTransactionsNotSupported`).
 - The era type parameter must satisfy `IsRecentEra` — instantiate it at
   `Conway` or `Dijkstra`.
 
@@ -109,6 +111,8 @@ balanceTx
 - **"What does this library do / how does balancing work?"** →
   `README.md` ("What is this", "Architecture") and
   `docs/architecture.md` (pipeline + iteration diagrams).
+- **"Which bytes do I submit? What about sub-transactions or asset
+  names?"** → README "Transaction format and limits".
 - **"Which eras are supported?"** → Conway and Dijkstra (the two most
   recent eras). Source of truth: `RecentEra` in `lib/Cardano/Balance/Tx/Eras.hs`.
   Babbage is a *non-recent* era kept only for serialization round-trip

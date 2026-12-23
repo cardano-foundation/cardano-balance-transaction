@@ -47,6 +47,9 @@ import qualified Data.ByteString.Lazy as BL
   included in a transaction output.
 
 See 'TokenBundleSizeAssessor' for the expected properties of this function.
+
+Precondition: every asset name of an assessed bundle is at most 32
+bytes.
 -}
 mkTokenBundleSizeAssessor
     :: (IsRecentEra era)
@@ -64,6 +67,10 @@ mkTokenBundleSizeAssessor pp = TokenBundleSizeAssessor $ \csBundle ->
     ver :: Version
     ver = pvMajor $ pp ^. ppProtocolVersionL
 
+{- | The size of the bundle serialized as a ledger value.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 computeTokenBundleSerializedLengthBytes
     :: W.TokenBundle
     -> Version

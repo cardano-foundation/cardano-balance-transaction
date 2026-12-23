@@ -1,0 +1,4 @@
+cardano-cli 11.9.0.0 - linux-x86_64 - ghc-9.6
+git rev 7dbbe7a9217ba3a7f8d1c1cbc7aad7e66f0ee917
+cardano-node 11.3.0 - linux-x86_64 - ghc-9.6
+git rev 7dbbe7a9217ba3a7f8d1c1cbc7aad7e66f0ee917

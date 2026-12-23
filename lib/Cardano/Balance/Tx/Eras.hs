@@ -65,6 +65,9 @@ import Cardano.Ledger.BaseTypes
 import Cardano.Ledger.Mary
     ( MaryValue
     )
+import Cardano.Ledger.Shelley.API.Mempool
+    ( ApplyTx
+    )
 import Data.Aeson
     ( FromJSON
     , ToJSON
@@ -231,6 +234,9 @@ type RecentEraConstraints era =
       -- (evalTxExUnits and its relatives) requires every era's context error
       -- to embed the Alonzo one.
       Inject (AlonzoContextError era) (ContextError era)
+    , -- Since cardano-ledger-alonzo 1.19, evaluating execution units
+      -- also builds the annotated transaction of the era.
+      ApplyTx era
     )
 
 instance IsRecentEra Conway where
