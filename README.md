@@ -174,7 +174,8 @@ All recipes go through the same flake path used by CI:
 ```bash
 just build        # nix build .#lib .#unit-tests
 just unit         # run the unit test suite (optionally: just unit "<match>")
-just CI           # build + tests + fourmolu + hlint + nixfmt
+just e2e          # balanced transactions on a local cardano-node
+just CI           # build + unit and e2e tests + fourmolu + hlint + nixfmt
 just format       # fourmolu, cabal-fmt, nixfmt
 just docs-serve   # serve the MkDocs site locally
 just docs-build   # mkdocs build --strict
@@ -182,6 +183,10 @@ just docs-build   # mkdocs build --strict
 
 Inside `nix develop` you can also drive cabal directly, e.g.
 `cabal build lib:cardano-balance-tx -O0` and `cabal test unit -O0`.
+
+`just e2e` (`nix run .#e2e-tests`) submits balanced transactions to a
+private local `cardano-node`; see
+[End-to-end tests](docs/getting-started.md#end-to-end-tests).
 
 ## Origin
 

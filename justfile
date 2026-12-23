@@ -47,12 +47,19 @@ unit match="":
             --match "{{ match }}"
     fi
 
+# Submit balanced transactions to a private local cardano-node
+e2e:
+    #!/usr/bin/env bash
+    nix run --accept-flake-config --allow-import-from-derivation --quiet \
+        .#e2e-tests
+
 # Full CI pipeline
 CI:
     #!/usr/bin/env bash
     set -euo pipefail
     just build
     just unit
+    just e2e
     fourmolu -m check lib test
     hlint lib test
     nixfmt --check flake.nix nix/*.nix

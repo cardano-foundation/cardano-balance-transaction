@@ -18,9 +18,13 @@ All recipes route through the flake, matching CI
 
 - Enter the dev shell: `nix develop`
 - Build (lib + tests): `just build`  (`nix build .#lib .#unit-tests`)
-- Run tests: `just unit`  (`nix run .#unit-tests`); filter with
+- Run unit tests: `just unit`  (`nix run .#unit-tests`); filter with
   `just unit "<match>"`
-- Full local CI: `just CI`  (build + tests + fourmolu + hlint + nixfmt)
+- Run end-to-end tests: `just e2e`  (`nix run .#e2e-tests`); submits
+  balanced transactions to a private local `cardano-node` 11.2.4, see
+  `docs/getting-started.md`
+- Full local CI: `just CI`  (build + unit and e2e tests + fourmolu + hlint
+  + nixfmt)
 - Format: `just format`  (fourmolu, cabal-fmt, nixfmt)
 - Lint: `just hlint`
 - Docs: `just docs-serve` / `just docs-build` (`mkdocs build --strict`)
@@ -28,8 +32,9 @@ All recipes route through the flake, matching CI
 Inside `nix develop` you can also use cabal directly with `-O0`, e.g.
 `cabal build lib:cardano-balance-tx -O0` and `cabal test unit -O0`.
 
-Source lives in `lib/Cardano/Balance/Tx/`; tests in `test/spec/` with
-fixtures in `test/data/`. Dependency pins are in `cabal.project`; the
+Source lives in `lib/Cardano/Balance/Tx/`; unit tests in `test/spec/` with
+fixtures in `test/data/`, end-to-end tests in `test/e2e/`. Dependency pins
+are in `cabal.project`; the
 package metadata is in `cardano-balance-tx.cabal`.
 
 ## Skills
