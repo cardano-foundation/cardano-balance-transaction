@@ -74,6 +74,34 @@ Or, inside `nix develop`, with verbose cabal output:
 cabal test unit -O0 --test-show-details=direct
 ```
 
+## End-to-end tests
+
+The `e2e` suite checks that a node accepts what `balanceTx` produces. It
+starts a private network of one `cardano-node` 11.2.4 with keys and
+genesis files made for the run, balances Conway transactions with the
+node's protocol parameters and UTxO, signs and submits them, and reads
+their outputs back from the ledger. It covers a plain payment, tokens in
+the change, needed Plutus and native scripts in the reference script of a
+spent input and of a reference input, minting with a Plutus script from
+the witness set, and a transaction altered after balancing, which the
+node must reject.
+
+```bash
+just e2e    # nix run .#e2e-tests
+```
+
+The node has no peers and listens on 127.0.0.1 only. The node and its
+temporary directory are removed when the run ends, also when a case fails
+or the run is interrupted (not when it is killed with `SIGKILL`). The end
+of the node's log is printed on failure.
+
+`cardano-node` and `cardano-cli` are programs from the `release-node`
+flake input; no Haskell package of theirs is a dependency. Only the
+end-to-end tests build them, from the IOG binary cache
+(`https://cache.iog.io`); without that cache Nix compiles them from
+source. `cabal test e2e` alone does not work: the suite takes the paths
+of the two programs as arguments.
+
 ## Documentation site
 
 Build or serve the MkDocs documentation locally:

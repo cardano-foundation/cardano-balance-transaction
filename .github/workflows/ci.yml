@@ -36,6 +36,19 @@ jobs:
       - name: Nixfmt
         run: nix develop .#ci --command nixfmt --check flake.nix nix/*.nix
 
+  e2e:
+    runs-on: nix-enabled-runners
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - name: End-to-end tests
+        run: nix run .#e2e-tests --quiet
+
   docs:
     runs-on: nix-enabled-runners
     steps:

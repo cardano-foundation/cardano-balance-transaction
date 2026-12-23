@@ -202,3 +202,42 @@ test-suite unit
     Test.Utils.Laws
     Test.Utils.Paths
     Test.Utils.Pretty
+
+-- Submits balanced transactions to a local cardano-node. It takes the
+-- paths of cardano-node and cardano-cli as arguments; run it with
+-- `nix run .#e2e-tests`.
+test-suite e2e
+  import:         language, opts-exe
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test/e2e
+  main-is:        run-e2e.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , cardano-balance-tx
+    , cardano-crypto-class
+    , cardano-ledger-alonzo:testlib
+    , cardano-ledger-api
+    , cardano-ledger-binary
+    , cardano-ledger-core
+    , cardano-ledger-mary
+    , cardano-ledger-shelley
+    , cardano-slotting
+    , cardano-strict-containers
+    , containers
+    , directory
+    , filepath
+    , hspec
+    , hspec-core
+    , lens
+    , memory
+    , process
+    , text
+    , time
+    , transformers
+    , unix
+
+  other-modules:
+    Cardano.Balance.Tx.E2E.BalanceSpec
+    Cardano.Balance.Tx.E2E.Devnet

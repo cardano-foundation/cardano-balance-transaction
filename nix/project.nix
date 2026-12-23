@@ -1,4 +1,4 @@
-{ CHaP, indexState, pkgs, mkdocs, ... }:
+{ CHaP, indexState, pkgs, mkdocs, nodePackages, ... }:
 
 let
   shell = { pkgs, ... }: {
@@ -60,4 +60,13 @@ in {
   inherit project;
   packages.lib = project.hsPkgs.cardano-balance-tx.components.library;
   packages.unit-tests = project.hsPkgs.cardano-balance-tx.components.tests.unit;
+  # The end-to-end tests, given the node and CLI they run.
+  packages.e2e-tests = pkgs.writeShellApplication {
+    name = "e2e-tests";
+    text = ''
+      exec ${project.hsPkgs.cardano-balance-tx.components.tests.e2e}/bin/e2e \
+        ${nodePackages.cardano-node}/bin/cardano-node \
+        ${nodePackages.cardano-cli}/bin/cardano-cli
+    '';
+  };
 }

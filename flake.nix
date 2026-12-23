@@ -14,6 +14,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     mkdocs.url = "github:paolino/dev-assets?dir=mkdocs";
+    # The programs the end-to-end tests run. Only `e2e-tests` builds them,
+    # with the input's own nixpkgs, so that the IOG cache serves them. The
+    # name sorts after the other inputs, which keeps their lock nodes.
+    release-node.url = "github:IntersectMBO/cardano-node/11.2.4";
     CHaP = {
       url = "github:intersectmbo/cardano-haskell-packages?ref=repo";
       flake = false;
@@ -21,7 +25,7 @@
   };
 
   outputs = inputs@{ self, nixpkgs, flake-utils, haskellNix, iohkNix, mkdocs
-    , CHaP, ... }:
+    , CHaP, release-node, ... }:
     let version = self.dirtyShortRev or self.shortRev;
     in flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-darwin" ] (system:
       let
@@ -37,6 +41,7 @@
         project = import ./nix/project.nix {
           indexState = "2026-08-14T13:38:07Z";
           inherit pkgs CHaP;
+          nodePackages = release-node.packages.${system};
           mkdocs = mkdocs.packages.${system};
         };
       in {
