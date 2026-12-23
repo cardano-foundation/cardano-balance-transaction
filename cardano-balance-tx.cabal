@@ -146,6 +146,7 @@ test-suite unit
     , cardano-ledger-conway:testlib
     , cardano-ledger-core
     , cardano-ledger-dijkstra
+    , cardano-ledger-mary
     , cardano-ledger-mary:testlib
     , cardano-ledger-shelley
     , cardano-slotting
@@ -190,6 +191,7 @@ test-suite unit
     Cardano.Balance.Tx.Balance.SurplusSpec
     Cardano.Balance.Tx.Balance.TokenBundleSizeSpec
     Cardano.Balance.Tx.BalanceSpec
+    Cardano.Balance.Tx.ScriptSourcesSpec
     Cardano.Balance.Tx.SerializationSpec
     Cardano.Balance.Tx.TxSpec
     Cardano.Ledger.Credential.Safe
