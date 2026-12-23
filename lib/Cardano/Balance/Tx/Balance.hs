@@ -123,6 +123,7 @@ import Cardano.Balance.Tx.Tx
     , StakeCredential
     , Tx
     , TxBody
+    , TxId
     , TxIn
     , TxOut
     , UTxO (..)
@@ -134,6 +135,7 @@ import Cardano.Balance.Tx.Tx
     , getFeePerByte
     , isBelowMinimumCoinForTxOut
     , maxScriptExecutionCost
+    , subTransactionIds
     )
 import Cardano.Balance.Tx.UTxOAssumptions
     ( UTxOAssumptions (..)
@@ -398,6 +400,10 @@ data ErrBalanceTx era
       return this.
       -}
       ErrBalanceTxAssetNameTooLong W.AssetName
+    | {- | The transaction carries sub-transactions, named here by their
+      IDs, which balancing does not support.
+      -}
+      ErrBalanceTxSubTransactionsNotSupported (NESet TxId)
     deriving (Generic)
 
 deriving instance (IsRecentEra era) => Eq (ErrBalanceTx era)
@@ -541,6 +547,12 @@ toWalletUTxO = case recentEra :: RecentEra era of
     RecentEraConway -> Convert.fromLedgerUTxOConway
     RecentEraDijkstra -> Convert.fromLedgerUTxODijkstra
 
+{- | Complete a partial transaction: select inputs from the UTxO index, add
+change and collateral, and set the fee.
+
+A transaction that carries sub-transactions is refused with
+'ErrBalanceTxSubTransactionsNotSupported' before anything else is checked.
+-}
 balanceTx
     :: forall era m changeState
      . ( MonadRandom m
@@ -575,7 +587,8 @@ balanceTx
     pp
     timeTranslation
     utxoAssumptions
-    UTxOIndex{availableUTxO, availableUTxOIndex}
+    -- Lazy, so that a refusal does not pay for indexing the wallet.
+    ~UTxOIndex{availableUTxO, availableUTxOIndex}
     genChange
     changeState
     PartialTx
@@ -586,6 +599,7 @@ balanceTx
         , stakeKeyDeposits
         } =
         do
+            guardSubTransactions
             guardExistingCollateral
             guardExistingReturnCollateral
             guardExistingTotalCollateral
@@ -656,6 +670,14 @@ balanceTx
         --
         utxoReference :: UTxO era
         utxoReference = mconcat [extraUTxO, availableUTxO]
+
+        -- Balancing does not account for what sub-transactions consume and
+        -- produce. Checked first, so no other refusal hides this one.
+        guardSubTransactions :: ExceptT (ErrBalanceTx era) m ()
+        guardSubTransactions =
+            mapM_
+                (throwE . ErrBalanceTxSubTransactionsNotSupported)
+                (NESet.nonEmptySet (subTransactionIds tx))
 
         guardExistingCollateral :: ExceptT (ErrBalanceTx era) m ()
         guardExistingCollateral = do

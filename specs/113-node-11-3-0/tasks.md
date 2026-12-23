@@ -10,6 +10,6 @@
 
 ## sub-transaction-refusal
 
-- [ ] refuse-sub-transactions
-- [ ] prove-contents-preserved
-- [ ] document-formats-and-refusal
+- [x] refuse-sub-transactions
+- [x] prove-contents-preserved
+- [x] document-formats-and-refusal

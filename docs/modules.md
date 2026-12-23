@@ -6,6 +6,7 @@
 
 Main entry point. Exports `balanceTx` and all error types
 (`ErrBalanceTx`, `ErrBalanceTxAssetsInsufficientError`, etc.).
+`balanceTx` refuses a transaction that carries sub-transactions.
 
 ### `Cardano.Balance.Tx.Balance.CoinSelection`
 
@@ -43,12 +44,16 @@ Lightweight primitive types for transaction balancing, inlined from
 Conversions between primitive types and ledger types. Replaces
 `Cardano.Wallet.Primitive.Ledger.Convert`. Exports `toLedgerCoin`,
 `fromLedgerCoin`, `toLedgerTokenBundle`, `fromLedgerTokenBundle`.
+`toLedgerAssetName` returns `Nothing` for a name longer than the 32 bytes
+the ledger holds; the converters that return plain values require names
+within that limit.
 
 ### `Cardano.Balance.Tx.Tx`
 
 Transaction and protocol-parameter types: `KeyWitnessCounts`,
 `PParamsInAnyRecentEra`, transaction serialization (`serializeTx`,
-`deserializeTx`), `TxOut` handling, and minimum-ada computation
+`deserializeTx`, both using the format a node accepts from a wallet),
+`subTransactionIds`, `TxOut` handling, and minimum-ada computation
 (`computeMinimumCoinForTxOut`). The underlying `TxOut` representation is
 the shared `BabbageTxOut`, reused by both recent eras (Conway and
 Dijkstra).

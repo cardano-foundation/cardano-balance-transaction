@@ -49,6 +49,7 @@ module Cardano.Balance.Tx.Tx
     , serializeTx
     , deserializeTx
     , countedScripts
+    , subTransactionIds
 
       -- * TxId
     , Ledger.TxId
@@ -226,6 +227,9 @@ import Data.IntCast
     ( intCast
     , intCastMaybe
     )
+import Data.Set
+    ( Set
+    )
 import GHC.Stack
     ( HasCallStack
     )
@@ -248,13 +252,16 @@ import qualified Cardano.Ledger.Binary as Binary
 import qualified Cardano.Ledger.Core as Core
 import qualified Cardano.Ledger.Credential as Core
 import qualified Cardano.Ledger.Dijkstra.Scripts as DijkstraScripts
+import qualified Cardano.Ledger.Dijkstra.TxBody as Dijkstra
 import qualified Cardano.Ledger.Keys as Keys
 import qualified Cardano.Ledger.Mary.Value as Value
 import qualified Cardano.Ledger.Plutus.Data as Alonzo
 import qualified Cardano.Ledger.Shelley.UTxO as Shelley
 import qualified Cardano.Ledger.TxIn as Ledger
 import qualified Data.ByteString.Lazy as BSL
+import qualified Data.Foldable as F
 import qualified Data.Map as Map
+import qualified Data.Set as Set
 
 --------------------------------------------------------------------------------
 -- Key witness counts
@@ -567,6 +574,22 @@ deserializeTx bs = case recentEra @era of
                 "Tx"
                 Binary.decCBOR
             . BSL.fromStrict
+
+{- | The IDs of the sub-transactions a transaction carries. Conway
+transactions carry none.
+-}
+subTransactionIds
+    :: forall era
+     . (IsRecentEra era)
+    => Tx era
+    -> Set Ledger.TxId
+subTransactionIds tx = case recentEra @era of
+    RecentEraConway -> Set.empty
+    RecentEraDijkstra ->
+        Set.fromList
+            . map Core.txIdTx
+            . F.toList
+            $ tx ^. (Core.bodyTxL . Dijkstra.subTransactionsTxBodyL)
 
 {- | The scripts counted in a transaction's script integrity hash and in
 its key witness estimate. Those of the witness set always count. Every

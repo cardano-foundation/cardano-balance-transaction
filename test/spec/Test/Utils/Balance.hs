@@ -3,6 +3,7 @@
 -- | Balancing a transaction with a small fixed wallet.
 module Test.Utils.Balance
     ( balance
+    , balanceWithIndex
     , keyAddress
     , txIn
     , adaOut
@@ -14,6 +15,7 @@ import Cardano.Balance.Tx.Balance
     , ErrBalanceTx
     , PartialTx
     , UTxOAssumptions (..)
+    , UTxOIndex
     , balanceTx
     , constructUTxOIndex
     )
@@ -76,7 +78,15 @@ balance
     => UTxO era
     -> PartialTx era
     -> Either (ErrBalanceTx era) (Tx era)
-balance utxo partialTx =
+balance utxo = balanceWithIndex (constructUTxOIndex utxo)
+
+-- | Balance with the given wallet index and one change address.
+balanceWithIndex
+    :: (IsRecentEra era)
+    => UTxOIndex era
+    -> PartialTx era
+    -> Either (ErrBalanceTx era) (Tx era)
+balanceWithIndex walletIndex partialTx =
     fmap fst
         $ flip evalRand (mkStdGen 0)
         $ runExceptT
@@ -84,7 +94,7 @@ balance utxo partialTx =
             mockPParams
             timeTranslation
             AllKeyPaymentCredentials
-            (constructUTxOIndex utxo)
+            walletIndex
             (ChangeAddressGen (\() -> (keyAddress, ())) keyAddress)
             ()
             partialTx
