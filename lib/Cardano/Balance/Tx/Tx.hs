@@ -179,6 +179,10 @@ import Cardano.Ledger.Mary.Value
 import Cardano.Ledger.MemoBytes
     ( getMemoRawType
     )
+import Cardano.Ledger.MempoolTx.Internal
+    ( MempoolTx (UnsafeMkMempoolTx)
+    , unwrapMempoolTx
+    )
 import Cardano.Ledger.Plutus.Data
     ( BinaryData
     , Datum (..)
@@ -535,27 +539,31 @@ serializeTx
      . (IsRecentEra era)
     => Tx era
     -> ByteString
-serializeTx =
-    Binary.serialize' (eraProtVerLow @era)
+serializeTx tx = case recentEra @era of
+    RecentEraConway -> serialize (UnsafeMkMempoolTx tx)
+    RecentEraDijkstra -> serialize (UnsafeMkMempoolTx tx)
+  where
+    serialize :: (Binary.EncCBOR a) => a -> ByteString
+    serialize = Binary.serialize' (eraProtVerLow @era)
 
+{- | Read a transaction in the form 'serializeTx' writes. The ledger's
+decoder also accepts some older forms. Calls 'error' on bytes it
+refuses.
+-}
 deserializeTx
     :: forall era
      . (IsRecentEra era)
     => ByteString
     -> Tx era
 deserializeTx bs = case recentEra @era of
-    RecentEraConway -> decode bs
-    RecentEraDijkstra -> decode bs
+    RecentEraConway -> unwrapMempoolTx (decode bs)
+    RecentEraDijkstra -> unwrapMempoolTx (decode bs)
   where
-    decode
-        :: forall e
-         . (Core.EraTx e)
-        => ByteString
-        -> Tx e
+    decode :: (Binary.DecCBOR (Binary.Annotator a)) => ByteString -> a
     decode =
         either (error . show) id
             . Binary.decodeFullAnnotator
-                (eraProtVerLow @e)
+                (eraProtVerLow @era)
                 "Tx"
                 Binary.decCBOR
             . BSL.fromStrict
@@ -563,8 +571,9 @@ deserializeTx bs = case recentEra @era of
 {- | The scripts counted in a transaction's script integrity hash and in
 its key witness estimate. Those of the witness set always count. Every
 other script the transaction needs counts too, when the ledger finds it
-in the reference script of a spent or reference input of the given UTxO.
-A script found twice counts once.
+in the reference script of a spent or reference input of the given UTxO
+or, in Dijkstra since CIP-172, of one of its own new outputs. A script
+found twice counts once.
 -}
 countedScripts
     :: forall era

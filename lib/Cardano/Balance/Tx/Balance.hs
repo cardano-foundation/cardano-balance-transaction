@@ -238,6 +238,7 @@ import Data.Map
     )
 import Data.Maybe
     ( fromMaybe
+    , isNothing
     , mapMaybe
     )
 import Data.Monoid.Monus
@@ -392,6 +393,11 @@ data ErrBalanceTx era
       A transaction must have at least one input in order to be valid.
       -}
       ErrBalanceTxUnableToCreateInput
+    | {- | An asset name is longer than the 32 bytes the ledger holds.
+      Every name 'balanceTx' handles comes from the ledger, so it does not
+      return this.
+      -}
+      ErrBalanceTxAssetNameTooLong W.AssetName
     deriving (Generic)
 
 deriving instance (IsRecentEra era) => Eq (ErrBalanceTx era)
@@ -513,6 +519,10 @@ constructUTxOIndex availableUTxO =
             $ toInternalUTxOMap
             $ toWalletUTxO availableUTxO
 
+{- | Convert a wallet UTxO to the ledger form of the era.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 fromWalletUTxO
     :: forall era
      . (IsRecentEra era)
@@ -1261,6 +1271,10 @@ assignChangeAddresses (ChangeAddressGen genChange _) sel = runState $ do
         pure $ W.TxOut (Convert.fromLedgerAddress addr) bundle
     pure $ set #change changeOuts sel
 
+{- | The ledger value of the second bundle less the first.
+
+Precondition: every asset name is at most 32 bytes.
+-}
 mergeSignedValue :: (W.TokenBundle, W.TokenBundle) -> Value
 mergeSignedValue (bNegative, bPositive) = vNegative <> vPositive
   where
@@ -1323,17 +1337,23 @@ data TxFeeUpdate
       UseNewTxFee W.Coin
     deriving (Eq, Show)
 
-newtype ErrUpdateTx
+data ErrUpdateTx
     = {- | The transaction could not be updated because the *n* existing
       key-witnesses would be rendered invalid.
       -}
       ErrUpdateTxExistingKeyWitnesses Int
+    | {- | An output to add holds an asset with this name, which is longer
+      than the 32 bytes the ledger holds.
+      -}
+      ErrUpdateTxAssetNameTooLong W.AssetName
     deriving (Generic, Eq, Show)
 
 {- | Used to add inputs and outputs when balancing a transaction.
 
 If the transaction contains existing key witnesses, it will return `Left`,
 *even if `noTxUpdate` is used*. This last detail could be changed.
+Otherwise it returns `Left` if an asset name in 'extraOutputs' is longer
+than 32 bytes.
 
 == Notes on implementation choices
 
@@ -1355,16 +1375,27 @@ updateTx tx extraContent = do
                 & over bodyTxL (modifyShelleyTxBody extraContent)
                 & over (witsTxL . scriptTxWitsL) (<> extraInputScripts')
 
-    case numberOfExistingKeyWits of
-        0 -> Right tx'
-        n -> Left $ ErrUpdateTxExistingKeyWitnesses n
+    case (numberOfExistingKeyWits, tooLongName) of
+        (0, Nothing) -> Right tx'
+        (0, Just name) -> Left $ ErrUpdateTxAssetNameTooLong name
+        (n, _) -> Left $ ErrUpdateTxExistingKeyWitnesses n
   where
+    -- Checked here, because converting the outputs cannot report it.
+    tooLongName :: Maybe W.AssetName
+    tooLongName =
+        F.find
+            (isNothing . Convert.toLedgerAssetName)
+            [ name
+            | W.TxOut _ (W.TokenBundle _ tokens) <- extraOutputs
+            , (W.AssetId _ name, _) <- W.TokenMap.toFlatList tokens
+            ]
+
     numberOfExistingKeyWits :: Int
     numberOfExistingKeyWits =
         Set.size (tx ^. (witsTxL . addrTxWitsL))
             + Set.size (tx ^. (witsTxL . bootAddrTxWitsL))
 
-    TxUpdate _ _ _ extraInputScripts _ = extraContent
+    TxUpdate _ _ extraOutputs extraInputScripts _ = extraContent
 
     extraInputScripts'
         :: Map (ScriptHash) (Script era)
@@ -1382,7 +1413,7 @@ updateTx tx extraContent = do
         RecentEraConway -> NativeScript $ Convert.toLedgerTimelockScript s
         RecentEraDijkstra ->
             NativeScript
-                $ DijkstraScripts.upgradeTimelock
+                $ DijkstraScripts.upgradeNativeScript
                 $ Convert.toLedgerTimelockScript s
 
 modifyShelleyTxBody
@@ -1479,6 +1510,7 @@ coinSelectionErrorToBalanceTxError = \case
 updateTxErrorToBalanceTxError :: ErrUpdateTx -> ErrBalanceTx era
 updateTxErrorToBalanceTxError = \case
     ErrUpdateTxExistingKeyWitnesses i -> ErrBalanceTxExistingKeyWitnesses i
+    ErrUpdateTxAssetNameTooLong name -> ErrBalanceTxAssetNameTooLong name
 
 --------------------------------------------------------------------------------
 -- Validation of transaction outputs
@@ -1580,10 +1612,12 @@ validateTxOutputTokenQuantities out =
         , quantityMaxBound
         }
     | let address = Convert.toLedgerAddress $ fst out
-    , (W.AssetId p a, W.TokenQuantity quantity) <-
-        W.TokenMap.toFlatList $ (snd out) ^. #tokens
-    , let (policyId, assetName) = (Convert.toLedgerPolicyId p, Convert.toLedgerAssetName a)
-    , quantity > quantityMaxBound
+    , let MaryValue _ (MultiAsset assets) =
+            Convert.toLedgerTokenBundle $ snd out
+    , (policyId, quantities) <- Map.toList assets
+    , (assetName, q) <- Map.toList quantities
+    , q > toInteger quantityMaxBound
+    , let quantity = fromInteger q
     ]
   where
     quantityMaxBound = W.unTokenQuantity W.txOutMaxTokenQuantity

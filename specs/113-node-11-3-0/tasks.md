@@ -2,11 +2,11 @@
 
 ## node-port
 
-- [ ] review-inherited-dependencies
-- [ ] convert-asset-names
-- [ ] keep-submission-format
-- [ ] adapt-remaining-ledger-changes
-- [ ] compare-dependency-plans
+- [x] review-inherited-dependencies
+- [x] convert-asset-names
+- [x] keep-submission-format
+- [x] adapt-remaining-ledger-changes
+- [x] compare-dependency-plans
 
 ## sub-transaction-refusal
 
